@@ -1,0 +1,66 @@
+name: Build Luna VPN APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Set up Java
+      uses: actions/setup-java@v3
+      with:
+        java-version: 17
+        distribution: temurin
+
+    - name: Set up Android SDK
+      uses: android-actions/setup-android@v2
+      with:
+        api-level: 34
+        ndk-version: 26.1.10909125
+
+    - name: Grant execute permission to gradlew
+      run: chmod +x android-vpn-app/gradlew
+
+    - name: Build Debug APK
+      working-directory: android-vpn-app
+      run: |
+        export ANDROID_HOME=$ANDROID_SDK_ROOT
+        ./gradlew assembleDebug
+
+    - name: Build Release APK
+      working-directory: android-vpn-app
+      run: |
+        export ANDROID_HOME=$ANDROID_SDK_ROOT
+        ./gradlew assembleRelease
+
+    - name: Upload Debug APK
+      uses: actions/upload-artifact@v3
+      with:
+        name: luna-vpn-debug
+        path: android-vpn-app/build/outputs/apk/debug/
+
+    - name: Upload Release APK
+      uses: actions/upload-artifact@v3
+      with:
+        name: luna-vpn-release
+        path: android-vpn-app/build/outputs/apk/release/
+
+    - name: Create Release
+      uses: actions/create-release@v1
+      if: github.event_name == push && contains(github.ref, refs/tags/)
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        tag_name: ${{ github.ref }}
+        release_name: Luna VPN ${{ github.ref }}
+        body: Luna VPN Android App Release
+        draft: false
+        prerelease: false
